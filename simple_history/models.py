@@ -157,7 +157,18 @@ class HistoricalRecords:
             raise TypeError("The `m2m_bases` option must be a list or a tuple.")
 
     def contribute_to_class(self, cls, name):
-        pass
+        self.manager_name = name
+        self.module = cls.__module__
+        self.cls = cls
+        models.signals.class_prepared.connect(self.finalize, weak=False)
+        self.add_extra_methods(cls)
+
+        if cls._meta.abstract and not self.inherit:
+            msg = (
+                "HistoricalRecords added to abstract model ({}) without "
+                "inherit=True".format(self.cls.__name__)
+            )
+            warnings.warn(msg, UserWarning)
 
     def add_extra_methods(self, cls):
         def save_without_historical_record(self, *args, **kwargs):
@@ -755,7 +766,6 @@ def transform_field(field):
 
 
 class HistoricDescriptorMixin:
-
     def get_queryset(self, **hints):
         pass
 
