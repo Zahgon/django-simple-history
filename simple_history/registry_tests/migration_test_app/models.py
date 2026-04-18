@@ -22,7 +22,7 @@ class CustomAttrNameForeignKey(models.ForeignKey):
         super().__init__(*args, **kwargs)
 
     def get_attname(self):
-        return self.attr_name or super().get_attname()
+        pass
 
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()
@@ -44,7 +44,7 @@ class CustomAttrNameOneToOneField(models.OneToOneField):
         super().__init__(*args, **kwargs)
 
     def get_attname(self):
-        return self.attr_name or super().get_attname()
+        pass
 
     def deconstruct(self):
         name, path, args, kwargs = super().deconstruct()

@@ -62,25 +62,15 @@ registered_models = {}
 
 
 def _default_get_user(request, **kwargs):
-    try:
-        return request.user
-    except AttributeError:
-        return None
+    pass
 
 
 def _history_user_getter(historical_instance):
-    if historical_instance.history_user_id is None:
-        return None
-    User = get_user_model()
-    try:
-        return User.objects.get(pk=historical_instance.history_user_id)
-    except User.DoesNotExist:
-        return None
+    pass
 
 
 def _history_user_setter(historical_instance, user):
-    if user is not None:
-        historical_instance.history_user_id = user.pk
+    pass
 
 
 class HistoricalRecords:
@@ -167,18 +157,7 @@ class HistoricalRecords:
             raise TypeError("The `m2m_bases` option must be a list or a tuple.")
 
     def contribute_to_class(self, cls, name):
-        self.manager_name = name
-        self.module = cls.__module__
-        self.cls = cls
-        models.signals.class_prepared.connect(self.finalize, weak=False)
-        self.add_extra_methods(cls)
-
-        if cls._meta.abstract and not self.inherit:
-            msg = (
-                "HistoricalRecords added to abstract model ({}) without "
-                "inherit=True".format(self.cls.__name__)
-            )
-            warnings.warn(msg, UserWarning)
+        pass
 
     def add_extra_methods(self, cls):
         def save_without_historical_record(self, *args, **kwargs):
@@ -187,12 +166,7 @@ class HistoricalRecords:
 
             Make sure you know what you're doing before using this method.
             """
-            self.skip_history_when_saving = True
-            try:
-                ret = self.save(*args, **kwargs)
-            finally:
-                del self.skip_history_when_saving
-            return ret
+            pass
 
         setattr(cls, "save_without_historical_record", save_without_historical_record)
 
@@ -502,61 +476,22 @@ class HistoricalRecords:
 
         def revert_url(self):
             """URL for this change in the default admin site."""
-            opts = model._meta
-            app_label, model_name = opts.app_label, opts.model_name
-            return reverse(
-                f"{admin.site.name}:{app_label}_{model_name}_simple_history",
-                args=[getattr(self, opts.pk.attname), self.history_id],
-            )
+            pass
 
         def get_instance(self):
-            attrs = {
-                field.attname: getattr(self, field.attname) for field in fields.values()
-            }
-            if self._history_excluded_fields:
-                # We don't add ManyToManyFields to this list because they may cause
-                # the subsequent `.get()` call to fail. See #706 for context.
-                excluded_attnames = [
-                    model._meta.get_field(field).attname
-                    for field in self._history_excluded_fields
-                    if not isinstance(model._meta.get_field(field), ManyToManyField)
-                ]
-                try:
-                    values = (
-                        model.objects.filter(pk=getattr(self, model._meta.pk.attname))
-                        .values(*excluded_attnames)
-                        .get()
-                    )
-                except ObjectDoesNotExist:
-                    pass
-                else:
-                    attrs.update(values)
-            result = model(**attrs)
-            # this is the only way external code could know an instance is historical
-            setattr(result, SIMPLE_HISTORY_REVERSE_ATTR_NAME, self)
-            return result
+            pass
 
         def get_next_record(self):
             """
             Get the next history record for the instance. `None` if last.
             """
-            history = utils.get_history_manager_from_history(self)
-            return (
-                history.filter(history_date__gt=self.history_date)
-                .order_by("history_date")
-                .first()
-            )
+            pass
 
         def get_prev_record(self):
             """
             Get the previous history record for the instance. `None` if first.
             """
-            history = utils.get_history_manager_from_history(self)
-            return (
-                history.filter(history_date__lt=self.history_date)
-                .order_by("history_date")
-                .last()
-            )
+            pass
 
         def get_default_history_user(instance):
             """
@@ -595,19 +530,7 @@ class HistoricalRecords:
     @property
     def _date_indexing(self):
         """False, True, or 'composite'; default is True"""
-        result = getattr(settings, "SIMPLE_HISTORY_DATE_INDEX", True)
-        valid = True
-        if isinstance(result, str):
-            result = result.lower()
-            if result not in ("composite",):
-                valid = False
-        elif not isinstance(result, bool):
-            valid = False
-        if not valid:
-            raise ImproperlyConfigured(
-                "SIMPLE_HISTORY_DATE_INDEX must be one of (False, True, 'Composite')"
-            )
-        return result
+        pass
 
     def get_meta_options_m2m(self, through_model):
         """
@@ -653,39 +576,16 @@ class HistoricalRecords:
         return meta_fields
 
     def post_save(self, instance, created, using=None, **kwargs):
-        if not getattr(settings, "SIMPLE_HISTORY_ENABLED", True):
-            return
-        if hasattr(instance, "skip_history_when_saving"):
-            return
-
-        if not kwargs.get("raw", False):
-            self.create_historical_record(instance, created and "+" or "~", using=using)
+        pass
 
     def post_delete(self, instance, using=None, **kwargs):
-        if not getattr(settings, "SIMPLE_HISTORY_ENABLED", True):
-            return
-        if self.cascade_delete_history:
-            manager = getattr(instance, self.manager_name)
-            manager.using(using).all().delete()
-        else:
-            self.create_historical_record(instance, "-", using=using)
+        pass
 
     def pre_delete(self, instance, **kwargs):
         """
         pre_delete method to ensure all deferred fields are loaded on the model
         """
-        # First check that history is enabled (on model and globally)
-        if not getattr(settings, "SIMPLE_HISTORY_ENABLED", True):
-            return
-        if not hasattr(instance._meta, "simple_history_manager_attribute"):
-            return
-        fields = self.fields_included(instance)
-        field_attrs = {field.attname for field in fields}
-        deferred_attrs = instance.get_deferred_fields()
-        # Load all deferred fields that are present in fields_included
-        fields = field_attrs.intersection(deferred_attrs)
-        if fields:
-            instance.refresh_from_db(fields=fields)
+        pass
 
     def get_change_reason_for_object(self, instance, history_type, using):
         """
@@ -857,21 +757,7 @@ def transform_field(field):
 class HistoricDescriptorMixin:
 
     def get_queryset(self, **hints):
-        instance = hints.get("instance")
-        if instance:
-            history = getattr(instance, SIMPLE_HISTORY_REVERSE_ATTR_NAME, None)
-            histmgr = getattr(
-                self.get_related_model(),
-                getattr(
-                    self.get_related_model()._meta,
-                    "simple_history_manager_attribute",
-                    "_notthere",
-                ),
-                None,
-            )
-            if history and histmgr:
-                return histmgr.as_of(getattr(history, "_as_of", history.history_date))
-        return super().get_queryset(**hints)
+        pass
 
 
 class HistoricForwardManyToOneDescriptor(
@@ -884,7 +770,7 @@ class HistoricForwardManyToOneDescriptor(
     """
 
     def get_related_model(self):
-        return self.field.remote_field.model
+        pass
 
 
 class HistoricReverseManyToOneDescriptor(ReverseManyToOneDescriptor):
@@ -896,42 +782,7 @@ class HistoricReverseManyToOneDescriptor(ReverseManyToOneDescriptor):
 
     @cached_property
     def related_manager_cls(self):
-        related_model = self.rel.related_model
-
-        class HistoricRelationModelManager(related_model._default_manager.__class__):
-            def get_queryset(self):
-                cache_name = (
-                    # DEV: Remove this when support for Django 5.0 has been dropped
-                    self.field.remote_field.get_cache_name()
-                    if django.VERSION < (5, 1)
-                    else self.field.remote_field.cache_name
-                )
-                try:
-                    return self.instance._prefetched_objects_cache[cache_name]
-                except (AttributeError, KeyError):
-                    history = getattr(
-                        self.instance, SIMPLE_HISTORY_REVERSE_ATTR_NAME, None
-                    )
-                    histmgr = getattr(
-                        self.model,
-                        getattr(
-                            self.model._meta,
-                            "simple_history_manager_attribute",
-                            "_notthere",
-                        ),
-                        None,
-                    )
-                    if history and histmgr:
-                        queryset = histmgr.as_of(
-                            getattr(history, "_as_of", history.history_date)
-                        )
-                    else:
-                        queryset = super().get_queryset()
-                    return self._apply_rel_filters(queryset)
-
-        return create_reverse_many_to_one_manager(
-            HistoricRelationModelManager, self.rel
-        )
+        pass
 
 
 class HistoricForeignKey(ForeignKey):
@@ -965,7 +816,7 @@ class HistoricForwardOneToOneDescriptor(
     """
 
     def get_related_model(self):
-        return self.field.remote_field.model
+        pass
 
 
 class HistoricReverseOneToOneDescriptor(
@@ -978,7 +829,7 @@ class HistoricReverseOneToOneDescriptor(
     """
 
     def get_related_model(self):
-        return self.related.related_model
+        pass
 
 
 class HistoricOneToOneField(models.OneToOneField):
@@ -1054,39 +905,7 @@ class HistoricalChanges(ModelTypeHint):
                related objects have not been prefetched (using e.g.
                ``select_related()``).
         """
-        if not isinstance(old_history, type(self)):
-            raise TypeError(
-                "unsupported type(s) for diffing:"
-                f" '{type(self)}' and '{type(old_history)}'"
-            )
-        if excluded_fields is None:
-            excluded_fields = set()
-
-        included_m2m_fields = {field.name for field in old_history._history_m2m_fields}
-        if included_fields is None:
-            included_fields = {f.name for f in old_history.tracked_fields if f.editable}
-        else:
-            included_m2m_fields = included_m2m_fields.intersection(included_fields)
-
-        fields = (
-            set(included_fields)
-            .difference(included_m2m_fields)
-            .difference(excluded_fields)
-        )
-        m2m_fields = set(included_m2m_fields).difference(excluded_fields)
-
-        changes = [
-            *self._get_field_changes_for_diff(
-                old_history, fields, foreign_keys_are_objs
-            ),
-            *self._get_m2m_field_changes_for_diff(
-                old_history, m2m_fields, foreign_keys_are_objs
-            ),
-        ]
-        # Sort by field (attribute) name, to ensure a consistent order
-        changes.sort(key=lambda change: change.field)
-        changed_fields = [change.field for change in changes]
-        return ModelDelta(changes, changed_fields, old_history, self)
+        pass
 
     def _get_field_changes_for_diff(
         self,
@@ -1095,39 +914,7 @@ class HistoricalChanges(ModelTypeHint):
         foreign_keys_are_objs: bool,
     ) -> list["ModelChange"]:
         """Helper method for ``diff_against()``."""
-        changes = []
-
-        old_values = model_to_dict(old_history, fields=fields)
-        new_values = model_to_dict(self, fields=fields)
-
-        for field in fields:
-            old_value = old_values[field]
-            new_value = new_values[field]
-
-            if old_value != new_value:
-                field_meta = self._meta.get_field(field)
-                if foreign_keys_are_objs and isinstance(field_meta, ForeignKey):
-                    # Set the fields to their related model objects instead of
-                    # the raw PKs from `model_to_dict()`
-                    def get_value(record, foreign_key):
-                        try:
-                            value = getattr(record, field)
-                        # `value` seems to be None (without raising this exception)
-                        # if the object has not been refreshed from the database
-                        except ObjectDoesNotExist:
-                            value = None
-
-                        if value is None:
-                            value = DeletedObject(field_meta.related_model, foreign_key)
-                        return value
-
-                    old_value = get_value(old_history, old_value)
-                    new_value = get_value(self, new_value)
-
-                change = ModelChange(field, old_value, new_value)
-                changes.append(change)
-
-        return changes
+        pass
 
     def _get_m2m_field_changes_for_diff(
         self,
@@ -1136,69 +923,7 @@ class HistoricalChanges(ModelTypeHint):
         foreign_keys_are_objs: bool,
     ) -> list["ModelChange"]:
         """Helper method for ``diff_against()``."""
-        changes = []
-
-        for field in m2m_fields:
-            original_field_meta = self.instance_type._meta.get_field(field)
-            reverse_field_name = utils.get_m2m_reverse_field_name(original_field_meta)
-            # Sort the M2M rows by the related object, to ensure a consistent order
-            old_m2m_qs = getattr(old_history, field).order_by(reverse_field_name)
-            new_m2m_qs = getattr(self, field).order_by(reverse_field_name)
-            m2m_through_model_opts = new_m2m_qs.model._meta
-
-            # Create a list of field names to compare against.
-            # The list is generated without the PK of the intermediate (through)
-            # table, the foreign key to the history record, and the actual `history`
-            # field, to avoid false positives while diffing.
-            through_model_fields = [
-                f.name
-                for f in m2m_through_model_opts.fields
-                if f.editable and f.name not in ["id", "m2m_history_id", "history"]
-            ]
-            old_rows = list(old_m2m_qs.values(*through_model_fields))
-            new_rows = list(new_m2m_qs.values(*through_model_fields))
-
-            if old_rows != new_rows:
-                if foreign_keys_are_objs:
-                    fk_fields = [
-                        f
-                        for f in through_model_fields
-                        if isinstance(m2m_through_model_opts.get_field(f), ForeignKey)
-                    ]
-
-                    # Set the through fields to their related model objects instead of
-                    # the raw PKs from `values()`
-                    def rows_with_foreign_key_objs(m2m_qs):
-                        def get_value(obj, through_field):
-                            try:
-                                value = getattr(obj, through_field)
-                            # If the related object has been deleted, `value` seems to
-                            # usually already be None instead of raising this exception
-                            except ObjectDoesNotExist:
-                                value = None
-
-                            if value is None:
-                                meta = m2m_through_model_opts.get_field(through_field)
-                                foreign_key = getattr(obj, meta.attname)
-                                value = DeletedObject(meta.related_model, foreign_key)
-                            return value
-
-                        # Replicate the format of the return value of QuerySet.values()
-                        return [
-                            {
-                                through_field: get_value(through_obj, through_field)
-                                for through_field in through_model_fields
-                            }
-                            for through_obj in m2m_qs.select_related(*fk_fields)
-                        ]
-
-                    old_rows = rows_with_foreign_key_objs(old_m2m_qs)
-                    new_rows = rows_with_foreign_key_objs(new_m2m_qs)
-
-                change = ModelChange(field, old_rows, new_rows)
-                changes.append(change)
-
-        return changes
+        pass
 
 
 @dataclass(frozen=True)

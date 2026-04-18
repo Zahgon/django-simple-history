@@ -35,12 +35,7 @@ class HistoricalQuerySet(QuerySet):
         Queries against the resulting queryset will translate `pk` into the
         primary key field of the original type.
         """
-        if not self._as_instances:
-            result = self.exclude(history_type="-")
-            result._as_instances = True
-        else:
-            result = self._clone()
-        return result
+        pass
 
     def filter(self, *args, **kwargs) -> "HistoricalQuerySet":
         """
@@ -49,51 +44,27 @@ class HistoricalQuerySet(QuerySet):
         type's primary key, and not the history_id (historical record's
         primary key); this happens frequently with DRF.
         """
-        if self._as_instances and "pk" in kwargs:
-            kwargs[self._pk_attr] = kwargs.pop("pk")
-        return super().filter(*args, **kwargs)
+        pass
 
     def latest_of_each(self) -> "HistoricalQuerySet":
         """
         Ensures results in the queryset are the latest historical record for each
         primary key. This includes deletion records.
         """
-        # Subquery for finding the records that belong to the same history-tracked
-        # object as the record from the outer query (identified by `_pk_attr`),
-        # and that have a later `history_date` than the outer record.
-        # The very latest record of a history-tracked object should be excluded from
-        # this query - which will make it included in the `~Exists` query below.
-        later_records = self.filter(
-            Q(**{self._pk_attr: OuterRef(self._pk_attr)}),
-            Q(history_date__gt=OuterRef("history_date")),
-        )
-
-        # Filter the records to only include those for which the `later_records`
-        # subquery does not return any results.
-        return self.filter(~Exists(later_records))
+        pass
 
     def _select_related_history_tracked_objs(self) -> "HistoricalQuerySet":
         """
         A convenience method that calls ``select_related()`` with all the names of
         the model's history-tracked ``ForeignKey`` fields.
         """
-        field_names = [
-            field.name
-            for field in self.model.tracked_fields
-            if isinstance(field, models.ForeignKey)
-        ]
-        return self.select_related(*field_names)
+        pass
 
     def _clone(self) -> "HistoricalQuerySet":
-        c = super()._clone()
-        c._as_instances = self._as_instances
-        c._as_of = self._as_of
-        c._pk_attr = self._pk_attr
-        return c
+        pass
 
     def _fetch_all(self) -> None:
-        super()._fetch_all()
-        self._instanceize()
+        pass
 
     def _instanceize(self) -> None:
         """
@@ -101,15 +72,7 @@ class HistoricalQuerySet(QuerySet):
         done.  If a query extracts `.values(...)` then the result cache will not contain
         historical objects to be converted.
         """
-        if (
-            self._result_cache
-            and self._as_instances
-            and isinstance(self._result_cache[0], self.model)
-        ):
-            self._result_cache = [item.instance for item in self._result_cache]
-            for item in self._result_cache:
-                historic = getattr(item, SIMPLE_HISTORY_REVERSE_ATTR_NAME)
-                setattr(historic, "_as_of", self._as_of)
+        pass
 
 
 class HistoryManager(models.Manager):
@@ -119,41 +82,16 @@ class HistoryManager(models.Manager):
         self.instance = instance
 
     def get_super_queryset(self):
-        return super().get_queryset()
+        pass
 
     def get_queryset(self):
-        qs = self.get_super_queryset()
-        if self.instance is None:
-            return qs
-
-        key_name = get_app_model_primary_key_name(self.instance)
-        return self.get_super_queryset().filter(**{key_name: self.instance.pk})
+        pass
 
     def most_recent(self):
         """
         Returns the most recent copy of the instance available in the history.
         """
-        if not self.instance:
-            raise TypeError(
-                "Can't use most_recent() without a {} instance.".format(
-                    self.model._meta.object_name
-                )
-            )
-        tmp = []
-
-        for field in self.model.tracked_fields:
-            if isinstance(field, models.ForeignKey):
-                tmp.append(field.name + "_id")
-            else:
-                tmp.append(field.name)
-        fields = tuple(tmp)
-        try:
-            values = self.get_queryset().values(*fields)[0]
-        except IndexError:
-            raise self.instance.DoesNotExist(
-                "%s has no historical record." % self.instance._meta.object_name
-            )
-        return self.instance.__class__(**values)
+        pass
 
     def as_of(self, date):
         """
@@ -184,28 +122,7 @@ class HistoryManager(models.Manager):
         you could then use:
             `qs = qs.latest_of_each()`
         """
-        queryset = self.get_queryset().filter(history_date__lte=date)
-        if not self.instance:
-            if isinstance(queryset, HistoricalQuerySet):
-                queryset._as_of = date
-            queryset = queryset.latest_of_each().as_instances()
-            return queryset
-
-        try:
-            # historical records are sorted in reverse chronological order
-            history_obj = queryset[0]
-        except IndexError:
-            raise self.instance.DoesNotExist(
-                "%s had not yet been created." % self.instance._meta.object_name
-            )
-        if history_obj.history_type == "-":
-            raise self.instance.DoesNotExist(
-                "%s had already been deleted." % self.instance._meta.object_name
-            )
-        result = history_obj.instance
-        historic = getattr(result, SIMPLE_HISTORY_REVERSE_ATTR_NAME)
-        setattr(historic, "_as_of", date)
-        return result
+        pass
 
     def bulk_history_create(
         self,
